@@ -1,0 +1,58 @@
+#!/usr/bin/env sh
+# lsnode - control the LocalServers Node daemon. Installed by install.sh
+DIR="__DIR__"
+PORT="${PORT:-3100}"
+PIDF="$DIR/data/node.pid"; LOG="$DIR/node.log"; CODEF="$DIR/data/connect-code.txt"; CFG="$DIR/data/node.json"
+G="$(printf '\033[32m')"; R="$(printf '\033[31m')"; Y="$(printf '\033[33m')"; C="$(printf '\033[36m')"; B="$(printf '\033[1m')"; D="$(printf '\033[2m')"; N="$(printf '\033[0m')"
+
+pid_running() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null; }
+is_up() { if command -v curl >/dev/null 2>&1; then curl -s -m 2 -o /dev/null "http://127.0.0.1:$PORT/"; else node -e "require('http').get('http://127.0.0.1:$PORT/',r=>process.exit(0)).on('error',()=>process.exit(1))" 2>/dev/null; fi; }
+find_pid() { if pid_running; then cat "$PIDF"; else pgrep -f "node daemon.js" | head -1; fi; }
+commands() {
+  printf '%sLIST COMMAND:%s\n' "$B" "$N"
+  printf '  %slsnode start%s          - Turn on the node\n' "$G" "$N"
+  printf '  %slsnode stop%s           - Turn off the node\n' "$R" "$N"
+  printf '  %slsnode restart%s        - Restart the node\n' "$Y" "$N"
+  printf '  %slsnode status%s         - Show state and the connect code\n' "$C" "$N"
+  printf '  %slsnode token%s          - Show the connect code (add --new for a new secret)\n' "$C" "$N"
+  printf '  %slsnode address HOST%s   - Set the address the panel uses, e.g. 203.0.113.5 or node.example.com:3100\n' "$C" "$N"
+  printf '  %slsnode log%s            - Show the latest log lines (add -f to follow)\n' "$C" "$N"
+}
+code() { if [ -f "$CODEF" ]; then cat "$CODEF"; else printf '(not created yet, run: lsnode start)'; fi; }
+banner() {
+  printf '\n  %sLocalServers Node is running%s  (port %s)\n\n' "$G$B" "$N" "$PORT"
+  printf '  Connect code, paste it in the main panel (Admin > Node > Add Node):\n\n  %s%s%s\n\n' "$Y" "$(code)" "$N"
+  printf '  %sThe panel must be able to reach this device on port %s (same network, Tailscale, or a public IP).%s\n\n' "$D" "$PORT" "$N"
+  commands; printf '\n'
+}
+start() {
+  if pid_running || is_up; then printf '%sThe node is already running.%s\n' "$Y" "$N"; banner; return 0; fi
+  command -v node >/dev/null 2>&1 || { printf '%sNode.js is not installed.%s\n' "$R" "$N"; return 1; }
+  command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock
+  mkdir -p "$DIR/data"; cd "$DIR" || return 1
+  printf 'Starting LocalServers Node'
+  nohup node daemon.js >> "$LOG" 2>&1 &
+  echo $! > "$PIDF"
+  i=0; while [ $i -lt 40 ]; do is_up && break; pid_running || break; printf '.'; sleep 0.5; i=$((i+1)); done; printf '\n'
+  if is_up; then banner; else printf '%sThe node did not start. Last log lines:%s\n' "$R" "$N"; tail -n 15 "$LOG"; return 1; fi
+}
+stop() {
+  p="$(find_pid)"
+  if [ -z "$p" ]; then printf '%sThe node is not running.%s\n' "$Y" "$N"; rm -f "$PIDF"; return 0; fi
+  printf 'Stopping LocalServers Node'; kill -TERM "$p" 2>/dev/null
+  i=0; while [ $i -lt 20 ] && kill -0 "$p" 2>/dev/null; do printf '.'; sleep 0.5; i=$((i+1)); done
+  kill -0 "$p" 2>/dev/null && kill -KILL "$p" 2>/dev/null
+  rm -f "$PIDF"; printf '\n  %sThe node is stopped.%s\n\n' "$R" "$N"
+}
+setcfg() { mkdir -p "$DIR/data"; (umask 077; node -e 'const fs=require("fs"),[f,k,v]=process.argv.slice(1);let c={};try{c=JSON.parse(fs.readFileSync(f))}catch{}if(v==="")delete c[k];else c[k]=v;fs.writeFileSync(f,JSON.stringify(c,null,1),{mode:0o600})' "$CFG" "$1" "$2"); }
+case "$1" in
+  start) start ;;
+  stop) stop ;;
+  restart) stop; start ;;
+  status) if is_up; then banner; else printf '\n  %sThe node is not running.%s\n\n' "$R" "$N"; commands; printf '\n'; fi ;;
+  token) if [ "$2" = "--new" ]; then was=0; is_up && was=1; stop >/dev/null; node -e 'const fs=require("fs"),f=process.argv[1];try{const c=JSON.parse(fs.readFileSync(f));delete c.secret;fs.writeFileSync(f,JSON.stringify(c,null,1),{mode:0o600})}catch{}' "$CFG"; rm -f "$CODEF"; [ "$was" = 1 ] && start || printf 'New secret will be created on the next start. The old code stops working.\n'; else printf '%s\n' "$(code)"; fi ;;
+  address) if [ -z "$2" ]; then printf 'Usage: lsnode address HOST[:PORT]   (use "lsnode address -" to go back to automatic)\n'; exit 1; fi
+    if [ "$2" = "-" ]; then setcfg address ""; else setcfg address "$2"; fi; printf 'Saved. Run: lsnode restart, then copy the new connect code.\n' ;;
+  log) shift; if [ "$1" = "-f" ]; then tail -f "$LOG"; else tail -n 40 "$LOG"; fi ;;
+  *) commands ;;
+esac
