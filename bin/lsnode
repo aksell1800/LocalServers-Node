@@ -14,6 +14,7 @@ commands() {
   printf '  %slsnode stop%s           - Turn off the node\n' "$R" "$N"
   printf '  %slsnode restart%s        - Restart the node\n' "$Y" "$N"
   printf '  %slsnode status%s         - Show state and the connect code\n' "$C" "$N"
+  printf '  %slsnode update%s         - Download the latest version and restart\n' "$C" "$N"
   printf '  %slsnode token%s          - Show the connect code (add --new for a new secret)\n' "$C" "$N"
   printf '  %slsnode address HOST%s   - Set the address the panel uses, e.g. 203.0.113.5 or node.example.com:3100\n' "$C" "$N"
   printf '  %slsnode log%s            - Show the latest log lines (add -f to follow)\n' "$C" "$N"
@@ -50,6 +51,9 @@ case "$1" in
   stop) stop ;;
   restart) stop; start ;;
   status) if is_up; then banner; else printf '\n  %sThe node is not running.%s\n\n' "$R" "$N"; commands; printf '\n'; fi ;;
+  update) cd "$DIR" || exit 1
+    if [ ! -d .git ]; then printf 'This copy is not a Git checkout. Run the install command again instead.\n'; exit 1; fi
+    git pull --ff-only && "$0" restart ;;
   token) if [ "$2" = "--new" ]; then was=0; is_up && was=1; stop >/dev/null; node -e 'const fs=require("fs"),f=process.argv[1];try{const c=JSON.parse(fs.readFileSync(f));delete c.secret;fs.writeFileSync(f,JSON.stringify(c,null,1),{mode:0o600})}catch{}' "$CFG"; rm -f "$CODEF"; [ "$was" = 1 ] && start || printf 'New secret will be created on the next start. The old code stops working.\n'; else printf '%s\n' "$(code)"; fi ;;
   address) if [ -z "$2" ]; then printf 'Usage: lsnode address HOST[:PORT]   (use "lsnode address -" to go back to automatic)\n'; exit 1; fi
     if [ "$2" = "-" ]; then setcfg address ""; else setcfg address "$2"; fi; printf 'Saved. Run: lsnode restart, then copy the new connect code.\n' ;;

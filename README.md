@@ -1,8 +1,31 @@
-# LocalServers Node
+<div align="center">
 
-The node daemon for [LocalServers](https://github.com/aksell1800/LocalServers). Install it on another phone, a VPS or any Linux machine, and the servers you create on it run **there**, while you manage everything from your main panel.
+<h1>LocalServers Node</h1>
 
-No database and no `npm install`, only Node.js 18.15 or newer.
+<p><b>Run servers on another phone, a VPS or any Linux machine, and manage them from your main LocalServers panel.</b></p>
+
+<p>
+<img src="https://img.shields.io/badge/version-v2.0.0-4f8cff?style=for-the-badge" alt="version">
+<img src="https://img.shields.io/badge/Termux-Android%207%2B-10b981?style=for-the-badge" alt="Termux">
+<img src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-VPS-e95420?style=for-the-badge" alt="Ubuntu and Debian">
+<img src="https://img.shields.io/badge/dependencies-0-8b5cf6?style=for-the-badge" alt="no dependencies">
+</p>
+
+<p>
+<a href="https://github.com/aksell1800/LocalServers"><img src="https://img.shields.io/badge/MAIN%20PANEL-LocalServers-4f8cff?style=for-the-badge&logo=github&logoColor=white" alt="Main panel"></a>
+</p>
+
+</div>
+
+---
+
+## Install in one command
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/aksell1800/LocalServers-Node/main/install.sh | sh
+```
+
+Works on **Termux** and **Debian / Ubuntu**. It installs the packages and Node.js, downloads the node, installs the `lsnode` command and starts it. A **connect code** is printed at the end. Run the same command again to update.
 
 ## How it works
 
@@ -12,31 +35,19 @@ No database and no `npm install`, only Node.js 18.15 or newer.
 
 Everything else (console, files, backups, schedules, startup automation, add-ons) works the same, and the data stays on the node.
 
-## Install
-
-### Termux (another phone)
+<details>
+<summary><b>Manual install</b></summary>
 
 ```bash
-pkg update && pkg upgrade -y
-pkg install git nodejs python unzip unrar xz-utils tar -y
 git clone https://github.com/aksell1800/LocalServers-Node.git
 cd LocalServers-Node
-sh install.sh
+sh install-command.sh
 lsnode start
 ```
 
-### VPS or Linux
+Termux needs `pkg install git nodejs python unzip xz-utils tar`. On Ubuntu install Node.js 18.15 or newer, `git`, `curl`, `unzip`, `tar` and `xz-utils`. Minecraft servers need Java on a VPS: `sudo apt install -y openjdk-21-jre-headless`. Steam eggs need `sudo dpkg --add-architecture i386 && sudo apt update && sudo apt install -y lib32gcc-s1 lib32stdc++6`.
 
-```bash
-sudo apt update && sudo apt install -y git curl unzip tar xz-utils
-# install Node.js 18.15 or newer, for example with https://github.com/nodesource/distributions
-git clone https://github.com/aksell1800/LocalServers-Node.git
-cd LocalServers-Node
-sh install.sh
-lsnode start
-```
-
-Minecraft servers need Java on a VPS: `sudo apt install -y openjdk-21-jre-headless` (or 17 for older versions).
+</details>
 
 ## Commands
 
@@ -47,6 +58,7 @@ Minecraft servers need Java on a VPS: `sudo apt install -y openjdk-21-jre-headle
 | `lsnode status` | Shows the state and the connect code |
 | `lsnode token` | Prints the connect code. `lsnode token --new` creates a new secret (the old code stops working) |
 | `lsnode address HOST[:PORT]` | Sets the address the panel uses, for example a public IP or a domain. `lsnode address -` goes back to automatic |
+| `lsnode update` | Downloads the latest version and restarts |
 | `lsnode log` | Shows the latest log lines (`-f` follows them) |
 
 The node listens on port **3100**. Change it with `PORT=4000 lsnode start`.
@@ -98,6 +110,8 @@ lsnode stop
 git pull
 lsnode start
 ```
+
+Or simply run `lsnode update`.
 
 `server.js` and `mc.js` are the same engine files as the main LocalServers panel (same version number).
 
