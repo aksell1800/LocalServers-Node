@@ -1,6 +1,6 @@
 {
   "name": "localservers-node",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Node daemon for LocalServers: run servers here, manage them from the main panel",
   "main": "daemon.js",
   "scripts": { "start": "node daemon.js" },
